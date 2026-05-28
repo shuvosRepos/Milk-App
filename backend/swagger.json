@@ -1,0 +1,442 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MilkCalc API Documentation",
+    "description": "API endpoints for the home-to-home Milk delivery tracking and monthly billing calculation system.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Development backend server"
+    }
+  ],
+  "paths": {
+    "/api/customers": {
+      "get": {
+        "summary": "Retrieve all customers",
+        "description": "Get lists of registered customers, optionally filtered by their active status.",
+        "parameters": [
+          {
+            "name": "isActive",
+            "in": "query",
+            "description": "Filter customers by active status (true/false)",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful retrieval of customers list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Register a new customer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "defaultQuantity", "pricePerLitre"],
+                "properties": {
+                  "name": { "type": "string", "example": "John Doe" },
+                  "phone": { "type": "string", "example": "+919876543210" },
+                  "address": { "type": "string", "example": "Flat 302, Green Valley Apartments" },
+                  "defaultQuantity": { "type": "number", "example": 1.5 },
+                  "pricePerLitre": { "type": "number", "example": 60 },
+                  "isActive": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Customer registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/{id}": {
+      "get": {
+        "summary": "Retrieve customer details",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The customer ID",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer details retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Customer" }
+              }
+            }
+          },
+          "404": { "description": "Customer not found" }
+        }
+      },
+      "put": {
+        "summary": "Update customer details",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The customer ID",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "phone": { "type": "string" },
+                  "address": { "type": "string" },
+                  "defaultQuantity": { "type": "number" },
+                  "pricePerLitre": { "type": "number" },
+                  "isActive": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Customer updated successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Customer" }
+              }
+            }
+          },
+          "404": { "description": "Customer not found" }
+        }
+      },
+      "delete": {
+        "summary": "Delete a customer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The customer ID",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer deleted successfully"
+          },
+          "404": { "description": "Customer not found" }
+        }
+      }
+    },
+    "/api/deliveries": {
+      "get": {
+        "summary": "Retrieve delivery log for a specific date",
+        "description": "Fetches delivery entries for the given date. Returns all active customers merged with their logged quantities or defaults if not yet logged.",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "description": "The target log date (Format: YYYY-MM-DD)",
+            "schema": { "type": "string", "example": "2026-05-28" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Log sheet retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "customer": { "$ref": "#/components/schemas/Customer" },
+                      "delivery": {
+                        "type": "object",
+                        "properties": {
+                          "_id": { "type": "string" },
+                          "customerId": { "type": "string" },
+                          "date": { "type": "string", "example": "2026-05-28" },
+                          "quantity": { "type": "number", "example": 1.5 },
+                          "status": { "type": "string", "enum": ["delivered", "skipped"] },
+                          "notes": { "type": "string" },
+                          "isSaved": { "type": "boolean" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/deliveries/bulk": {
+      "post": {
+        "summary": "Batch upsert daily delivery logs",
+        "description": "Saves or updates multiple delivery logs for a given date in a single batch operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["date", "deliveries"],
+                "properties": {
+                  "date": { "type": "string", "example": "2026-05-28" },
+                  "deliveries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["customerId", "quantity", "status"],
+                      "properties": {
+                        "customerId": { "type": "string", "example": "65fc874fa19be88a2ef819bc" },
+                        "quantity": { "type": "number", "example": 1.5 },
+                        "status": { "type": "string", "enum": ["delivered", "skipped"] },
+                        "notes": { "type": "string", "example": "Delivered late" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deliveries updated successfully"
+          }
+        }
+      }
+    },
+    "/api/payments": {
+      "get": {
+        "summary": "List customer payments",
+        "parameters": [
+          { "name": "customerId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "month", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "maximum": 11 } },
+          { "name": "year", "in": "query", "required": false, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payments list retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Payment" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Record a customer payment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["customerId", "month", "year", "amountPaid"],
+                "properties": {
+                  "customerId": { "type": "string", "example": "65fc874fa19be88a2ef819bc" },
+                  "month": { "type": "integer", "example": 4, "description": "Month index (0-11)" },
+                  "year": { "type": "integer", "example": 2026 },
+                  "amountPaid": { "type": "number", "example": 500.0 },
+                  "paymentDate": { "type": "string", "format": "date-time" },
+                  "notes": { "type": "string", "example": "Cash payment" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment recorded successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Payment" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/payments/{id}": {
+      "delete": {
+        "summary": "Delete a payment record",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Payment record deleted successfully" },
+          "404": { "description": "Payment record not found" }
+        }
+      }
+    },
+    "/api/reports/monthly": {
+      "get": {
+        "summary": "Generate monthly delivery and calculations report",
+        "description": "Compiles detailed monthly stats, totals, and balances for all customers.",
+        "parameters": [
+          { "name": "month", "in": "query", "required": true, "schema": { "type": "integer" } },
+          { "name": "year", "in": "query", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report generated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "customer": { "$ref": "#/components/schemas/Customer" },
+                      "deliveriesCount": { "type": "integer" },
+                      "deliveredDays": { "type": "integer" },
+                      "skippedDays": { "type": "integer" },
+                      "totalLitres": { "type": "number" },
+                      "totalAmount": { "type": "number" },
+                      "amountPaid": { "type": "number" },
+                      "balance": { "type": "number" },
+                      "deliveryLogs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "date": { "type": "string" },
+                            "quantity": { "type": "number" },
+                            "status": { "type": "string" },
+                            "notes": { "type": "string" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/dashboard": {
+      "get": {
+        "summary": "Retrieve metrics for home dashboard analytics",
+        "parameters": [
+          { "name": "date", "in": "query", "required": true, "description": "Normalized local date (YYYY-MM-DD)", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard stats retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "today": {
+                      "type": "object",
+                      "properties": {
+                        "date": { "type": "string" },
+                        "totalCustomers": { "type": "integer" },
+                        "deliveredLitres": { "type": "number" },
+                        "deliveredCount": { "type": "integer" },
+                        "skippedCount": { "type": "integer" },
+                        "pendingCount": { "type": "integer" }
+                      }
+                    },
+                    "monthly": {
+                      "type": "object",
+                      "properties": {
+                        "month": { "type": "integer" },
+                        "year": { "type": "integer" },
+                        "totalLitres": { "type": "number" },
+                        "totalSales": { "type": "number" },
+                        "totalPayments": { "type": "number" },
+                        "pendingBalance": { "type": "number" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "name": { "type": "string" },
+          "phone": { "type": "string" },
+          "address": { "type": "string" },
+          "defaultQuantity": { "type": "number" },
+          "pricePerLitre": { "type": "number" },
+          "isActive": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "customerId": {
+            "type": "object",
+            "properties": {
+              "_id": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          },
+          "month": { "type": "integer" },
+          "year": { "type": "integer" },
+          "amountPaid": { "type": "number" },
+          "paymentDate": { "type": "string", "format": "date-time" },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}
